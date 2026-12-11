@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: JavaScript syntax check
+        run: npm test
+      - name: index.html is at the root and its local CSS/JS files exist
+        run: |
+          test -f index.html
+          for f in $(grep -oE '(href|src)="[^"#:]+\.(css|js)"' index.html | sed -E 's/.*="([^"]+)"/\1/'); do
+            test -f "$f" || { echo "index.html references missing file: $f"; exit 1; }
+            echo "ok: $f"
+          done

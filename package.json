@@ -1,25 +1,24 @@
 {
   "name": "liverating-cricket-app",
   "version": "1.0.0",
-  "description": "Live Cricket Rating Website for IPL with real-time updates and user engagement features",
+  "description": "Live cricket rating demo for IPL: simulated live scores, 5-star match ratings and an analytics dashboard, all client-side",
   "main": "index.html",
   "scripts": {
     "start": "live-server --port=3000 --open",
     "dev": "live-server --port=3000 --open=index.html --watch=css,js",
     "build": "echo 'No build process needed for static site'",
     "deploy": "gh-pages -d .",
-    "test": "echo 'Tests will be added in future versions'"
+    "test": "node --check js/app.js"
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/yourusername/liverating-cricket-app.git"
+    "url": "git+https://github.com/rajak73/liverating-cricket-app.git"
   },
   "keywords": [
     "cricket",
     "ipl",
     "rating",
     "real-time",
-    "websocket",
     "sports",
     "live-scores",
     "javascript",
@@ -27,15 +26,14 @@
     "css3"
   ],
   "author": {
-    "name": "Your Name",
-    "email": "your.email@example.com",
-    "url": "https://github.com/yourusername"
+    "name": "rajak73",
+    "url": "https://github.com/rajak73"
   },
   "license": "MIT",
   "bugs": {
-    "url": "https://github.com/yourusername/liverating-cricket-app/issues"
+    "url": "https://github.com/rajak73/liverating-cricket-app/issues"
   },
-  "homepage": "https://yourusername.github.io/liverating-cricket-app/",
+  "homepage": "https://rajak73.github.io/liverating-cricket-app/",
   "devDependencies": {
     "gh-pages": "^4.0.0",
     "live-server": "^1.2.2"
