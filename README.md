@@ -4,24 +4,26 @@
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-blue)](https://github.com/rajak73/liverating-cricket-app)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-A real-time cricket rating platform for IPL 2025 with live match updates, user engagement features, and comprehensive analytics dashboard.
+A front-end demo of a cricket rating platform for IPL 2025: simulated live match updates, 5-star match ratings and an analytics dashboard. Everything runs in the browser and is stored in `localStorage` — there is no backend.
+
+> **Demo only — don't use a real password.** Accounts, passwords and ratings are stored unencrypted in your browser's `localStorage` and compared in plain text. This is fine for a portfolio demo and is not a secure login system. A real deployment needs a server with hashed passwords (e.g. bcrypt/argon2) and sessions.
 
 ## 🚀 Features
 
-### 🔐 User Authentication
-- **Secure Login/Registration System**
-- **Persistent User Sessions**
+### 🔐 User Accounts (demo, client-side only)
+- **Login/Registration stored in `localStorage`** (not secure — see the note above)
+- **Persistent sessions in the same browser**
 - **Form Validation & Error Handling**
 - **User Profile Management**
 
 ### 🏏 Live Cricket Features
-- **Real-time Match Updates** - Live scores with <100ms latency simulation
+- **Simulated Live Match Updates** - Scores change every 3 seconds (no real match data)
 - **Interactive Rating System** - 5-star rating for match performances
 - **Live Match Indicators** - Visual indicators for ongoing matches
 - **Match Statistics** - Detailed venue and team information
 
 ### 📊 Analytics Dashboard
-- **Real-time User Statistics** - Active users, total ratings, average ratings
+- **User Statistics** - Active users, total ratings, average ratings (from local demo data)
 - **Data Visualization** - Interactive cards showing engagement metrics
 - **User Rating Trends** - Personal rating history and preferences
 - **Live Analytics Updates** - Real-time data refresh every 3 seconds
@@ -97,12 +99,8 @@ python -m SimpleHTTPServer 8000
 
 #### Option 3: Node.js Live Server
 ```bash
-# Install live-server globally
-npm install -g live-server
-
-# Start server
-live-server
-# Automatically opens at: http://127.0.0.1:8080
+npm install      # installs live-server (dev dependency)
+npm start        # serves the repository root at http://127.0.0.1:3000
 ```
 
 #### Option 4: Direct File Opening (Basic)
@@ -126,8 +124,6 @@ liverating-cricket-app/
 │   └── styles.css          # All CSS styles
 ├── js/
 │   └── app.js              # Main JavaScript application
-├── assets/
-│   └── images/             # Images and icons (if needed)
 ├── README.md               # Project documentation
 ├── package.json            # Node.js package configuration
 ├── .gitignore             # Git ignore rules
@@ -139,7 +135,7 @@ liverating-cricket-app/
 ### GitHub Pages Setup
 - **Repository:** https://github.com/rajak73/liverating-cricket-app
 - **Live URL:** https://rajak73.github.io/liverating-cricket-app/
-- **Auto-deployment:** Every push to main branch
+- **Pages source:** branch `main`, folder `/ (root)` (set in the repository's Settings → Pages). `index.html` must stay at the repository root.
 
 ### Local Testing Checklist
 - [ ] Clone repository locally
@@ -157,16 +153,14 @@ liverating-cricket-app/
 // Registration with validation
 handleRegister(event) {
     // Email uniqueness check
-    // Password strength validation
-    // Form sanitization
-    // User creation with encrypted storage
+    // Minimum length check (6 characters)
+    // User saved to localStorage (plain text, demo only)
 }
 
-// Secure login
+// Demo login
 handleLogin(event) {
-    // Credential verification
-    // Session management
-    // Persistent login state
+    // Email/password compared against localStorage
+    // Current user saved to localStorage
 }
 ```
 
@@ -194,12 +188,10 @@ rateMatch(matchId, rating) {
 
 ## 📊 Performance Features
 
-### Optimization Techniques
-- **Lazy Loading** - Images and content loaded on demand
-- **Debounced Updates** - Efficient real-time update handling
-- **Minimal DOM Manipulation** - Optimized rendering performance
+### Implementation Notes
+- **No build step, no dependencies** - plain HTML, CSS and JavaScript
 - **CSS Animations** - Hardware-accelerated transitions
-- **Responsive Images** - Adaptive image loading
+- **Single timer** - one 3-second interval drives the simulated score and analytics updates
 
 ### Browser Compatibility
 - ✅ Chrome 90+
