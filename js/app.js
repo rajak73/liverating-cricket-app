@@ -1,501 +1,231 @@
-// Liverating Cricket App - Main JavaScript File
-// Author: Raja Kumar
-// Description: Live Cricket Rating System with Real-time Updates
+// Liverating: simulated IPL matches you can rate with 1-5 stars.
+// Everything runs in the browser; your ratings are kept in localStorage.
+
+const TICK_MS = 3000;          // one ball per live match per tick
+const INNINGS_BALLS = 120;     // 20 overs
+const RESULT_TICKS = 10;       // how long a finished match stays before a new one starts
+const STORAGE_KEY = 'liverating_my_ratings';
+
+const TEAMS = [
+    ['Mumbai Indians', 'Wankhede Stadium, Mumbai'],
+    ['Chennai Super Kings', 'M. A. Chidambaram Stadium, Chennai'],
+    ['Royal Challengers Bengaluru', 'M. Chinnaswamy Stadium, Bengaluru'],
+    ['Kolkata Knight Riders', 'Eden Gardens, Kolkata'],
+    ['Delhi Capitals', 'Arun Jaitley Stadium, Delhi'],
+    ['Rajasthan Royals', 'Sawai Mansingh Stadium, Jaipur'],
+    ['Sunrisers Hyderabad', 'Rajiv Gandhi Intl. Stadium, Hyderabad'],
+    ['Punjab Kings', 'PCA Stadium, Mohali'],
+    ['Gujarat Titans', 'Narendra Modi Stadium, Ahmedabad'],
+    ['Lucknow Super Giants', 'Ekana Stadium, Lucknow'],
+];
+const VENUE = Object.fromEntries(TEAMS);
+
+// Outcome of one delivery with its probability; averages ~7.8 an over and
+// ~6 wickets an innings, which is roughly how T20 cricket goes.
+const DELIVERIES = [[0, 0.33], [1, 0.37], [2, 0.08], [3, 0.01], [4, 0.11], [6, 0.05], ['W', 0.05]];
+
+const innings = (runs = 0, wickets = 0, balls = 0) => ({ runs, wickets, balls });
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const overs = (balls) => `${Math.floor(balls / 6)}.${balls % 6}`;
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function bowl() {
+    let r = Math.random();
+    for (const [outcome, p] of DELIVERIES) if ((r -= p) < 0) return outcome;
+    return 0;
+}
+
+// `votes` and `rating` are the other fans' demo votes; yours is added on top (see crowd()).
+function match(id, home, away, played, votes = 0, rating = 0) {
+    const m = { id, teams: [home, away], venue: VENUE[home], innings: played, votes, rating, result: null, shownFor: 0 };
+    if (played.length === 2 && isInningsOver(m)) m.result = resultOf(m);
+    return m;
+}
+
+const current = (m) => m.innings[m.innings.length - 1];
+const target = (m) => (m.innings.length === 2 ? m.innings[0].runs + 1 : Infinity);
+
+function isInningsOver(m) {
+    const inn = current(m);
+    return inn.balls === INNINGS_BALLS || inn.wickets === 10 || inn.runs >= target(m);
+}
+
+function resultOf({ teams, innings: [first, second] }) {
+    if (second.runs > first.runs) {
+        const left = INNINGS_BALLS - second.balls;
+        return `${teams[1]} won by ${plural(10 - second.wickets, 'wicket')}` +
+            (left ? ` with ${plural(left, 'ball')} to spare` : '');
+    }
+    if (second.runs < first.runs) return `${teams[0]} won by ${plural(first.runs - second.runs, 'run')}`;
+    return 'Match tied';
+}
+
+// Bowls the next ball of a live match and returns what happened on it.
+function playBall(m) {
+    const inn = current(m);
+    const outcome = bowl();
+    if (outcome === 'W') inn.wickets++;
+    else inn.runs += outcome;
+    inn.balls++;
+
+    if (isInningsOver(m)) {
+        if (m.innings.length === 1) m.innings.push(innings());
+        else m.result = resultOf(m);
+    }
+    return outcome;
+}
 
 class LiveratingApp {
     constructor() {
-        this.users = JSON.parse(localStorage.getItem('liverating_users') || '[]');
-        this.currentUser = JSON.parse(localStorage.getItem('liverating_current_user') || 'null');
-        this.matchRatings = JSON.parse(localStorage.getItem('match_ratings') || '{}');
-        this.updateInterval = null;
-        
-        // Sample IPL matches data (In production, this would come from Sportmonks API)
-        this.sampleMatches = [
-            {
-                id: 1,
-                team1: "Mumbai Indians",
-                team2: "Chennai Super Kings",
-                score1: "165/7 (20)",
-                score2: "142/8 (18.2)",
-                status: "LIVE",
-                currentRating: 4.3,
-                venue: "Wankhede Stadium, Mumbai",
-                lastUpdate: Date.now()
-            },
-            {
-                id: 2,
-                team1: "Royal Challengers Bangalore",
-                team2: "Kolkata Knight Riders",
-                score1: "198/4 (20)",
-                score2: "156/6 (16.4)",
-                status: "LIVE",
-                currentRating: 4.7,
-                venue: "M. Chinnaswamy Stadium, Bangalore",
-                lastUpdate: Date.now()
-            },
-            {
-                id: 3,
-                team1: "Delhi Capitals",
-                team2: "Rajasthan Royals",
-                score1: "189/5 (20)",
-                score2: "143/9 (20)",
-                status: "COMPLETED",
-                currentRating: 4.1,
-                venue: "Arun Jaitley Stadium, Delhi",
-                lastUpdate: Date.now()
-            }
+        // Older versions kept demo accounts (with plain-text passwords) here.
+        ['liverating_users', 'liverating_current_user', 'match_ratings'].forEach((k) => localStorage.removeItem(k));
+
+        this.myRatings = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+        this.list = document.getElementById('liveMatches');
+        this.matches = [
+            match(1, 'Mumbai Indians', 'Chennai Super Kings', [innings(165, 7, 120), innings(142, 8, 110)], 312, 4.3),
+            match(2, 'Royal Challengers Bengaluru', 'Kolkata Knight Riders', [innings(198, 4, 120), innings(156, 6, 100)], 489, 4.7),
+            match(3, 'Sunrisers Hyderabad', 'Punjab Kings', [innings(54, 1, 38)], 37, 4.0),
+            match(4, 'Delhi Capitals', 'Rajasthan Royals', [innings(189, 5, 120), innings(143, 9, 120)], 276, 4.1),
         ];
-        
-        this.init();
+
+        this.bindStars();
+        this.render();
+        setInterval(() => this.tick(), TICK_MS);
     }
-    
-    init() {
-        console.log('🏏 Liverating App Initialized');
-        this.checkAuth();
-        if (this.currentUser) {
-            this.showDashboard();
-            this.loadMatches();
-            this.startRealTimeUpdates();
-        }
-        this.bindEvents();
-    }
-    
-    bindEvents() {
-        // Add any global event listeners here
-        window.addEventListener('beforeunload', () => {
-            this.stopRealTimeUpdates();
+
+    tick() {
+        this.matches.forEach((m, i) => {
+            if (m.result) {
+                if (++m.shownFor >= RESULT_TICKS) this.matches[i] = this.nextFixture();
+                return;
+            }
+            const inn = current(m);
+            const batting = m.teams[m.innings.length - 1];
+            const outcome = playBall(m);
+            if (m.result) this.notify(`🏆 ${m.result}`);
+            else if (current(m) !== inn) this.notify(`Innings break: ${m.teams[1]} need ${target(m)} to win`);
+            else if (outcome === 6) this.notify(`🚀 SIX! ${batting}`);
+            else if (outcome === 'W') this.notify(`☝️ WICKET! ${batting} ${inn.runs}/${inn.wickets}`);
         });
+        this.render();
     }
-    
-    // Authentication Methods
-    switchTab(tab) {
-        document.querySelectorAll('.auth-tab').forEach(t => t.classList.remove('active'));
-        document.querySelectorAll('.auth-form').forEach(f => f.classList.remove('active'));
-        
-        event.target.classList.add('active');
-        document.getElementById(tab + 'Form').classList.add('active');
+
+    // A new match between two teams that are not playing right now.
+    nextFixture() {
+        const busy = new Set(this.matches.flatMap((m) => m.teams));
+        const free = TEAMS.map(([team]) => team).filter((t) => !busy.has(t));
+        const pick = () => free.splice(Math.floor(Math.random() * free.length), 1)[0];
+        return match(uid(), pick(), pick(), [innings()]);
     }
-    
-    handleRegister(event) {
-        event.preventDefault();
-        
-        const name = document.getElementById('registerName').value.trim();
-        const email = document.getElementById('registerEmail').value.trim();
-        const password = document.getElementById('registerPassword').value;
-        const confirmPassword = document.getElementById('confirmPassword').value;
-        
-        // Validation
-        if (password !== confirmPassword) {
-            this.showNotification('Passwords do not match!', 'error');
-            return;
+
+    render() {
+        // Rebuild only the score part of each card so a star hover or focus is not lost.
+        const ids = this.matches.map((m) => String(m.id));
+        if (ids.join() !== [...this.list.children].map((c) => c.dataset.matchId).join()) {
+            this.list.replaceChildren(...this.matches.map((m) => this.card(m)));
         }
-        
-        if (password.length < 6) {
-            this.showNotification('Password must be at least 6 characters!', 'error');
-            return;
-        }
-        
-        if (this.users.find(user => user.email === email)) {
-            this.showNotification('Email already registered!', 'error');
-            return;
-        }
-        
-        // Create new user
-        const newUser = {
-            id: Date.now(),
-            name,
-            email,
-            password, // In production, hash this password with bcrypt
-            joinDate: new Date().toISOString(),
-            totalRatings: 0,
-            averageRating: 0
-        };
-        
-        this.users.push(newUser);
-        localStorage.setItem('liverating_users', JSON.stringify(this.users));
-        
-        this.showNotification('Registration successful! Please login.', 'success');
-        this.switchTab('login');
-        
-        // Clear form
-        document.getElementById('registerForm').reset();
-    }
-    
-    handleLogin(event) {
-        event.preventDefault();
-        
-        const email = document.getElementById('loginEmail').value.trim();
-        const password = document.getElementById('loginPassword').value;
-        
-        const user = this.users.find(u => u.email === email && u.password === password);
-        
-        if (user) {
-            this.currentUser = user;
-            localStorage.setItem('liverating_current_user', JSON.stringify(user));
-            this.showNotification('Login successful!', 'success');
-            this.showDashboard();
-            this.loadMatches();
-            this.startRealTimeUpdates();
-            
-            // Clear form
-            document.getElementById('loginForm').reset();
-        } else {
-            this.showNotification('Invalid credentials!', 'error');
-        }
-    }
-    
-    handleLogout() {
-        this.currentUser = null;
-        localStorage.removeItem('liverating_current_user');
-        this.stopRealTimeUpdates();
-        this.showNotification('Logged out successfully!', 'success');
-        this.showAuth();
-    }
-    
-    checkAuth() {
-        return this.currentUser !== null;
-    }
-    
-    showAuth() {
-        document.getElementById('authSection').style.display = 'block';
-        document.getElementById('dashboard').classList.remove('active');
-    }
-    
-    showDashboard() {
-        document.getElementById('authSection').style.display = 'none';
-        document.getElementById('dashboard').classList.add('active');
-        document.getElementById('welcomeText').textContent = `Welcome back, ${this.currentUser.name}!`;
-    }
-    
-    // Match Management Methods
-    loadMatches() {
-        const matchesContainer = document.getElementById('liveMatches');
-        matchesContainer.innerHTML = '';
-        
-        if (this.sampleMatches.length === 0) {
-            matchesContainer.innerHTML = `
-                <div style="grid-column: 1/-1; text-align: center; padding: 40px;">
-                    <h3>No live matches at the moment</h3>
-                    <p>Check back later for live IPL matches!</p>
-                </div>
-            `;
-            return;
-        }
-        
-        this.sampleMatches.forEach(match => {
-            const matchCard = this.createMatchCard(match);
-            matchesContainer.appendChild(matchCard);
+        this.matches.forEach((m) => {
+            this.list.querySelector(`[data-match-id="${m.id}"] .live-part`).innerHTML = this.scoreHtml(m);
         });
-        
-        console.log(`📊 Loaded ${this.sampleMatches.length} matches`);
+        this.renderStats();
     }
-    
-    createMatchCard(match) {
-        const card = document.createElement('div');
-        card.className = 'match-card';
-        card.setAttribute('data-match-id', match.id);
-        
-        // Get user's previous rating for this match
-        const userRating = this.getUserRating(match.id);
-        const totalVotes = this.getTotalVotes(match.id);
-        
-        card.innerHTML = `
+
+    card(m) {
+        const el = document.createElement('article');
+        el.className = 'match-card';
+        el.dataset.matchId = m.id;
+        el.innerHTML = `<div class="live-part"></div><div class="rating-section">${this.ratingHtml(m)}</div>`;
+        return el;
+    }
+
+    scoreHtml(m) {
+        const [first, second] = m.innings;
+        const line = (team, inn) => `<strong>${team}:</strong> ${inn ? `${inn.runs}/${inn.wickets} (${overs(inn.balls)})` : 'Yet to bat'}`;
+        return `
             <div class="match-header">
-                <div class="teams">${match.team1} vs ${match.team2}</div>
-                ${match.status === 'LIVE' ? '<div class="live-indicator">🔴 LIVE</div>' : '<div class="completed-indicator">✅ COMPLETED</div>'}
+                <div class="teams">${m.teams[0]} vs ${m.teams[1]}</div>
+                ${m.result ? '<div class="completed-indicator">✅ COMPLETED</div>' : '<div class="live-indicator">🔴 LIVE</div>'}
             </div>
-            <div class="venue">📍 ${match.venue}</div>
-            <div class="score">
-                <strong>${match.team1}:</strong> ${match.score1}<br>
-                <strong>${match.team2}:</strong> ${match.score2}
-            </div>
-            <div class="rating-section">
-                <div class="rating-label">Rate this match performance:</div>
-                <div class="star-rating" data-match-id="${match.id}">
-                    ${[1,2,3,4,5].map(star => 
-                        `<span class="star ${userRating >= star ? 'active' : ''}" data-rating="${star}">★</span>`
-                    ).join('')}
-                </div>
-                <div class="current-rating">
-                    Current Rating: <strong>${match.currentRating}/5</strong> 
-                    (${totalVotes} votes)
-                    ${userRating ? `<br><small>Your rating: ${userRating} stars</small>` : ''}
-                </div>
-            </div>
-            <div class="match-time">
-                <small>Last updated: ${new Date(match.lastUpdate).toLocaleTimeString()}</small>
-            </div>
-        `;
-        
-        // Add rating functionality
-        this.bindStarRating(card, match.id);
-        
-        return card;
+            <div class="venue">📍 ${m.venue}</div>
+            <div class="score">${line(m.teams[0], first)}<br>${line(m.teams[1], second)}</div>
+            <div class="match-status">${this.statusText(m)}</div>`;
     }
-    
-    bindStarRating(card, matchId) {
-        const stars = card.querySelectorAll('.star');
-        stars.forEach(star => {
-            star.addEventListener('click', () => {
-                const rating = parseInt(star.dataset.rating);
-                this.rateMatch(matchId, rating);
-            });
-            
-            star.addEventListener('mouseenter', () => {
-                this.highlightStars(stars, parseInt(star.dataset.rating));
-            });
-            
-            star.addEventListener('mouseleave', () => {
-                this.resetStars(stars, this.getUserRating(matchId));
-            });
+
+    statusText(m) {
+        if (m.result) return m.result;
+        const inn = current(m);
+        if (m.innings.length === 1) {
+            return inn.balls ? `Run rate ${(inn.runs / inn.balls * 6).toFixed(2)}` : `${m.teams[0]} to bat first`;
+        }
+        const need = target(m) - inn.runs;
+        const left = INNINGS_BALLS - inn.balls;
+        return `${m.teams[1]} need ${plural(need, 'run')} from ${plural(left, 'ball')} · required rate ${(need / left * 6).toFixed(2)}`;
+    }
+
+    crowd(m) {
+        const mine = this.myRatings[m.id] || 0;
+        const votes = m.votes + (mine ? 1 : 0);
+        return { mine, votes, rating: votes ? (m.rating * m.votes + mine) / votes : 0 };
+    }
+
+    ratingHtml(m) {
+        const { mine, votes, rating } = this.crowd(m);
+        const stars = [1, 2, 3, 4, 5].map((n) =>
+            `<button type="button" class="star ${mine >= n ? 'active' : ''}" data-rating="${n}" aria-label="Rate ${plural(n, 'star')}">★</button>`).join('');
+        return `
+            <div class="rating-label">Rate this match:</div>
+            <div class="star-rating" data-match-id="${m.id}">${stars}</div>
+            <div class="current-rating">
+                ${votes ? `Rating <strong>${rating.toFixed(1)}/5</strong> from ${plural(votes, 'vote')}` : 'No ratings yet. Be the first!'}
+                ${mine ? `<br><small>Your rating: ${plural(mine, 'star')}</small>` : ''}
+            </div>`;
+    }
+
+    bindStars() {
+        const paint = (row, upTo) => row.querySelectorAll('.star').forEach((s, i) => s.classList.toggle('active', i < upTo));
+
+        this.list.addEventListener('click', (e) => {
+            const star = e.target.closest('.star');
+            if (star) this.rate(star.parentElement.dataset.matchId, Number(star.dataset.rating));
+        });
+        this.list.addEventListener('mouseover', (e) => {
+            const star = e.target.closest('.star');
+            if (star) paint(star.parentElement, Number(star.dataset.rating));
+        });
+        this.list.addEventListener('mouseout', (e) => {
+            const row = e.target.closest('.star-rating');
+            if (row && !row.contains(e.relatedTarget)) paint(row, this.myRatings[row.dataset.matchId] || 0);
         });
     }
-    
-    rateMatch(matchId, rating) {
-        if (!this.matchRatings[matchId]) {
-            this.matchRatings[matchId] = [];
-        }
-        
-        // Remove previous rating from this user
-        this.matchRatings[matchId] = this.matchRatings[matchId].filter(r => r.userId !== this.currentUser.id);
-        
-        // Add new rating
-        this.matchRatings[matchId].push({
-            userId: this.currentUser.id,
-            rating: rating,
-            timestamp: Date.now(),
-            userName: this.currentUser.name
-        });
-        
-        localStorage.setItem('match_ratings', JSON.stringify(this.matchRatings));
-        this.showNotification(`Rated ${rating} star${rating > 1 ? 's' : ''}! 🌟`, 'success');
-        
-        // Update match rating
-        this.updateMatchRating(matchId);
-        
-        // Refresh the specific match card
-        this.refreshMatchCard(matchId);
-        
-        // Update user stats
-        this.updateUserStats();
+
+    rate(id, stars) {
+        this.myRatings[id] = stars;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(this.myRatings));
+
+        const section = this.list.querySelector(`[data-match-id="${id}"] .rating-section`);
+        section.innerHTML = this.ratingHtml(this.matches.find((m) => String(m.id) === id));
+        section.querySelector(`[data-rating="${stars}"]`).focus();
+        this.renderStats();
+        this.notify(`Rated ${plural(stars, 'star')}! 🌟`);
     }
-    
-    getUserRating(matchId) {
-        if (!this.matchRatings[matchId]) return 0;
-        const userRating = this.matchRatings[matchId].find(r => r.userId === this.currentUser.id);
-        return userRating ? userRating.rating : 0;
+
+    renderStats() {
+        const rated = this.matches.map((m) => this.crowd(m)).filter((c) => c.votes);
+        const set = (id, value) => { document.getElementById(id).textContent = value; };
+        set('totalRatings', rated.reduce((sum, c) => sum + c.votes, 0).toLocaleString('en-IN'));
+        set('myRatingsCount', this.matches.filter((m) => this.myRatings[m.id]).length);
+        set('avgRating', rated.length ? (rated.reduce((sum, c) => sum + c.rating, 0) / rated.length).toFixed(1) : '–');
+        set('liveMatchesCount', this.matches.filter((m) => !m.result).length);
     }
-    
-    getTotalVotes(matchId) {
-        if (!this.matchRatings[matchId]) return Math.floor(Math.random() * 500) + 100;
-        return this.matchRatings[matchId].length + Math.floor(Math.random() * 500) + 100;
-    }
-    
-    updateMatchRating(matchId) {
-        const match = this.sampleMatches.find(m => m.id === matchId);
-        if (match && this.matchRatings[matchId]) {
-            const ratings = this.matchRatings[matchId].map(r => r.rating);
-            const avgRating = ratings.reduce((sum, r) => sum + r, 0) / ratings.length;
-            match.currentRating = avgRating.toFixed(1);
-        }
-    }
-    
-    refreshMatchCard(matchId) {
-        const existingCard = document.querySelector(`[data-match-id="${matchId}"]`);
-        const match = this.sampleMatches.find(m => m.id === matchId);
-        
-        if (existingCard && match) {
-            const newCard = this.createMatchCard(match);
-            existingCard.replaceWith(newCard);
-        }
-    }
-    
-    highlightStars(stars, rating) {
-        stars.forEach((star, index) => {
-            if (index < rating) {
-                star.classList.add('active');
-            } else {
-                star.classList.remove('active');
-            }
-        });
-    }
-    
-    resetStars(stars, userRating = 0) {
-        stars.forEach((star, index) => {
-            if (index < userRating) {
-                star.classList.add('active');
-            } else {
-                star.classList.remove('active');
-            }
-        });
-    }
-    
-    // Real-time Updates (WebSocket simulation)
-    startRealTimeUpdates() {
-        console.log('🚀 Starting real-time updates...');
-        this.updateInterval = setInterval(() => {
-            this.updateLiveScores();
-            this.updateAnalytics();
-        }, 3000); // Update every 3 seconds for demo purposes
-    }
-    
-    stopRealTimeUpdates() {
-        if (this.updateInterval) {
-            clearInterval(this.updateInterval);
-            this.updateInterval = null;
-            console.log('⏹️ Stopped real-time updates');
-        }
-    }
-    
-    updateLiveScores() {
-        let hasUpdates = false;
-        
-        this.sampleMatches.forEach(match => {
-            if (match.status === 'LIVE' && Math.random() > 0.7) {
-                // Simulate score update
-                const team = Math.random() > 0.5 ? 'team1' : 'team2';
-                const scoreKey = team === 'team1' ? 'score1' : 'score2';
-                const currentScore = parseInt(match[scoreKey].split('/')[0]);
-                const runs = Math.floor(Math.random() * 6) + 1;
-                const newScore = currentScore + runs;
-                
-                // Update score
-                match[scoreKey] = match[scoreKey].replace(/^\d+/, newScore);
-                match.lastUpdate = Date.now();
-                
-                hasUpdates = true;
-                
-                // Show notification for boundaries
-                if (runs === 4) {
-                    this.showNotification(`🏏 FOUR! ${match.team1} vs ${match.team2}`, 'success');
-                } else if (runs === 6) {
-                    this.showNotification(`🚀 SIX! ${match.team1} vs ${match.team2}`, 'success');
-                }
-                
-                console.log(`📊 Score update: ${match.team1} vs ${match.team2}`);
-            }
-        });
-        
-        // Reload matches if there were updates
-        if (hasUpdates && this.currentUser) {
-            this.loadMatches();
-        }
-    }
-    
-    updateAnalytics() {
-        // Calculate real analytics from stored data
-        const totalRatings = Object.values(this.matchRatings).reduce((sum, ratings) => sum + ratings.length, 0);
-        const activeUsers = this.users.length;
-        
-        // Calculate average rating
-        let allRatings = [];
-        Object.values(this.matchRatings).forEach(matchRatings => {
-            allRatings = allRatings.concat(matchRatings.map(r => r.rating));
-        });
-        const avgRating = allRatings.length > 0 ? 
-            (allRatings.reduce((sum, r) => sum + r, 0) / allRatings.length).toFixed(1) : 4.2;
-        
-        const liveMatchesCount = this.sampleMatches.filter(m => m.status === 'LIVE').length;
-        
-        // Update UI with some randomization for demo effect
-        document.getElementById('totalRatings').textContent = totalRatings + Math.floor(Math.random() * 10);
-        document.getElementById('activeUsers').textContent = activeUsers + Math.floor(Math.random() * 20);
-        document.getElementById('avgRating').textContent = avgRating;
-        document.getElementById('liveMatchesCount').textContent = liveMatchesCount;
-    }
-    
-    updateUserStats() {
-        // Update current user's statistics
-        const userRatings = [];
-        Object.values(this.matchRatings).forEach(matchRatings => {
-            const userRating = matchRatings.find(r => r.userId === this.currentUser.id);
-            if (userRating) userRatings.push(userRating.rating);
-        });
-        
-        this.currentUser.totalRatings = userRatings.length;
-        this.currentUser.averageRating = userRatings.length > 0 ? 
-            (userRatings.reduce((sum, r) => sum + r, 0) / userRatings.length).toFixed(1) : 0;
-        
-        // Update in localStorage
-        const userIndex = this.users.findIndex(u => u.id === this.currentUser.id);
-        if (userIndex !== -1) {
-            this.users[userIndex] = this.currentUser;
-            localStorage.setItem('liverating_users', JSON.stringify(this.users));
-            localStorage.setItem('liverating_current_user', JSON.stringify(this.currentUser));
-        }
-    }
-    
-    // Utility Methods
-    showNotification(message, type) {
-        const notification = document.getElementById('notification');
-        notification.textContent = message;
-        notification.className = `notification ${type}`;
-        notification.classList.add('show');
-        
-        setTimeout(() => {
-            notification.classList.remove('show');
-        }, 3000);
-    }
-    
-    // Add some demo data for better presentation
-    addDemoData() {
-        if (this.users.length === 0) {
-            const demoUsers = [
-                { id: 1, name: "Rohit Sharma Fan", email: "rohit@demo.com", password: "demo123" },
-                { id: 2, name: "Virat Kohli Fan", email: "virat@demo.com", password: "demo123" },
-                { id: 3, name: "MS Dhoni Fan", email: "dhoni@demo.com", password: "demo123" }
-            ];
-            
-            this.users = [...this.users, ...demoUsers];
-            localStorage.setItem('liverating_users', JSON.stringify(this.users));
-        }
-        
-        // Add some demo ratings
-        if (Object.keys(this.matchRatings).length === 0) {
-            this.matchRatings = {
-                1: [
-                    { userId: 1, rating: 5, timestamp: Date.now() - 10000 },
-                    { userId: 2, rating: 4, timestamp: Date.now() - 5000 }
-                ],
-                2: [
-                    { userId: 1, rating: 4, timestamp: Date.now() - 8000 },
-                    { userId: 3, rating: 5, timestamp: Date.now() - 3000 }
-                ]
-            };
-            localStorage.setItem('match_ratings', JSON.stringify(this.matchRatings));
-        }
+
+    notify(message) {
+        const el = document.getElementById('notification');
+        el.textContent = message;
+        el.className = 'notification success show';
+        clearTimeout(this.notifyTimer);
+        this.notifyTimer = setTimeout(() => el.classList.remove('show'), 3000);
     }
 }
 
-// Global functions for HTML event handlers
-function switchTab(tab) {
-    app.switchTab(tab);
-}
-
-function handleRegister(event) {
-    app.handleRegister(event);
-}
-
-function handleLogin(event) {
-    app.handleLogin(event);
-}
-
-function handleLogout() {
-    app.handleLogout();
-}
-
-// Initialize the application
-let app;
-document.addEventListener('DOMContentLoaded', () => {
-    app = new LiveratingApp();
-    app.addDemoData(); // Add demo data for presentation
-});
-
-// Service Worker for PWA (optional)
-if ('serviceWorker' in navigator) {
-    window.addEventListener('load', () => {
-        navigator.serviceWorker.register('/sw.js')
-            .then(registration => console.log('SW registered'))
-            .catch(registrationError => console.log('SW registration failed'));
-    });
-}
+document.addEventListener('DOMContentLoaded', () => new LiveratingApp());
