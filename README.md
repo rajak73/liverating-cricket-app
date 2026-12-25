@@ -4,29 +4,20 @@
 [![GitHub](https://img.shields.io/badge/GitHub-Repository-blue)](https://github.com/rajak73/liverating-cricket-app)
 [![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
 
-A front-end demo of a cricket rating platform for IPL 2025: simulated live match updates, 5-star match ratings and an analytics dashboard. Everything runs in the browser and is stored in `localStorage` — there is no backend.
-
-> **Demo only — don't use a real password.** Accounts, passwords and ratings are stored unencrypted in your browser's `localStorage` and compared in plain text. This is fine for a portfolio demo and is not a secure login system. A real deployment needs a server with hashed passwords (e.g. bcrypt/argon2) and sessions.
+A front-end demo of a cricket rating platform for IPL 2025: simulated live T20 matches, 5-star match ratings and a stats dashboard. Everything runs in the browser: no account, no backend. Your ratings are kept in `localStorage` on your device.
 
 ## 🚀 Features
 
-### 🔐 User Accounts (demo, client-side only)
-- **Login/Registration stored in `localStorage`** (not secure — see the note above)
-- **Persistent sessions in the same browser**
-- **Form Validation & Error Handling**
-- **User Profile Management**
-
 ### 🏏 Live Cricket Features
-- **Simulated Live Match Updates** - Scores change every 3 seconds (no real match data)
-- **Interactive Rating System** - 5-star rating for match performances
+- **Simulated T20 Matches** - One ball every 3 seconds per live match (no real match data). Innings end at 20 overs, 10 wickets or when the target is passed, and each match ends with a result.
+- **Chase Tracker** - Run rate, or runs needed from balls left with the required rate
+- **Interactive Rating System** - 5-star rating for each match, no sign-in needed
 - **Live Match Indicators** - Visual indicators for ongoing matches
 - **Match Statistics** - Detailed venue and team information
 
 ### 📊 Analytics Dashboard
-- **User Statistics** - Active users, total ratings, average ratings (from local demo data)
-- **Data Visualization** - Interactive cards showing engagement metrics
-- **User Rating Trends** - Personal rating history and preferences
-- **Live Analytics Updates** - Real-time data refresh every 3 seconds
+- **Rating Statistics** - Total ratings, your ratings, average match rating, live matches
+- **Live Analytics Updates** - Refreshed with every ball
 
 ### 🎨 Modern UI/UX
 - **Responsive Design** - Mobile-first approach, works on all devices
@@ -56,12 +47,6 @@ A front-end demo of a cricket rating platform for IPL 2025: simulated live match
 ## 📱 Live Demo
 
 🌐 **[Try Liverating Live](https://rajak73.github.io/liverating-cricket-app/)**
-
-### Demo Credentials
-You can register with any email/password or use these demo accounts:
-- **Email:** `rohit@demo.com` **Password:** `demo123`
-- **Email:** `virat@demo.com` **Password:** `demo123`
-- **Email:** `dhoni@demo.com` **Password:** `demo123`
 
 ## 🚀 Quick Start
 
@@ -123,7 +108,9 @@ liverating-cricket-app/
 ├── css/
 │   └── styles.css          # All CSS styles
 ├── js/
-│   └── app.js              # Main JavaScript application
+│   └── app.js              # Match simulator and ratings
+├── test/
+│   └── simulator.test.js   # Plays 2,000 matches and checks the cricket rules
 ├── README.md               # Project documentation
 ├── package.json            # Node.js package configuration
 ├── .gitignore             # Git ignore rules
@@ -140,49 +127,34 @@ liverating-cricket-app/
 ### Local Testing Checklist
 - [ ] Clone repository locally
 - [ ] Open with Live Server or Python server
-- [ ] Test user registration
-- [ ] Test user login
-- [ ] Check live match ratings
+- [ ] Rate a match and reload: your rating is remembered
+- [ ] Watch a chase finish with a result
 - [ ] Verify responsive design on mobile
 - [ ] Test real-time updates
 
 ## 🔧 Key Functionalities
 
-### Authentication System
+### Match Simulator
 ```javascript
-// Registration with validation
-handleRegister(event) {
-    // Email uniqueness check
-    // Minimum length check (6 characters)
-    // User saved to localStorage (plain text, demo only)
-}
-
-// Demo login
-handleLogin(event) {
-    // Email/password compared against localStorage
-    // Current user saved to localStorage
+// One delivery, weighted to T20 scoring (~7.8 an over, ~6 wickets an innings)
+playBall(match) {
+    // adds runs or a wicket to the batting side
+    // ends the innings at 20 overs, 10 wickets or when the target is passed
+    // names the winner when the chase ends
 }
 ```
 
 ### Real-time Updates
 ```javascript
-// WebSocket simulation for live scores
-startRealTimeUpdates() {
-    setInterval(() => {
-        updateLiveScores();    // Score updates every 3s
-        updateAnalytics();     // Analytics refresh
-    }, 3000);
-}
+// One tick every 3 seconds: a ball in every live match
+setInterval(() => this.tick(), TICK_MS);
 ```
 
 ### Rating System
 ```javascript
 // Interactive star rating
-rateMatch(matchId, rating) {
-    // User rating validation
-    // Real-time rating aggregation
-    // Local storage persistence
-    // UI instant feedback
+rate(matchId, stars) {
+    // saved in localStorage, added to the match's demo votes
 }
 ```
 
@@ -190,6 +162,7 @@ rateMatch(matchId, rating) {
 
 ### Implementation Notes
 - **No build step, no dependencies** - plain HTML, CSS and JavaScript
+- **Tests** - `npm test` checks the syntax and plays 2,000 simulated matches (Node 18+)
 - **CSS Animations** - Hardware-accelerated transitions
 - **Single timer** - one 3-second interval drives the simulated score and analytics updates
 
@@ -282,11 +255,9 @@ live-server                   # Node.js users
 ```
 
 ### Test Features:
-1. **Registration:** Create new account with any email
-2. **Login:** Use demo credentials or your new account
-3. **Rating:** Click stars to rate matches
-4. **Real-time:** Watch scores update automatically
-5. **Responsive:** Test on mobile device or browser dev tools
+1. **Rating:** Click (or tab to) the stars to rate a match
+2. **Real-time:** Watch scores update ball by ball
+3. **Responsive:** Test on mobile device or browser dev tools
 
 **⭐ Star this repository if you found it helpful!**
 
