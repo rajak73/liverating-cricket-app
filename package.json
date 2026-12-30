@@ -8,7 +8,7 @@
     "dev": "live-server --port=3000 --open=index.html --watch=css,js",
     "build": "echo 'No build process needed for static site'",
     "deploy": "gh-pages -d .",
-    "test": "node --check js/app.js"
+    "test": "node --check js/app.js && node --test"
   },
   "repository": {
     "type": "git",
