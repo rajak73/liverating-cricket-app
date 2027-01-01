@@ -13,17 +13,17 @@ A front-end demo of a cricket rating platform for IPL 2025: simulated live T20 m
 - **Chase Tracker** - Run rate, or runs needed from balls left with the required rate
 - **Interactive Rating System** - 5-star rating for each match, no sign-in needed
 - **Live Match Indicators** - Visual indicators for ongoing matches
-- **Match Statistics** - Detailed venue and team information
+- **Match Cards** - Both teams, the home venue, each innings' score and overs, and the match status
 
 ### 📊 Analytics Dashboard
 - **Rating Statistics** - Total ratings, your ratings, average match rating, live matches
 - **Live Analytics Updates** - Refreshed with every ball
 
 ### 🎨 Modern UI/UX
-- **Responsive Design** - Mobile-first approach, works on all devices
+- **Responsive Design** - Desktop layout that adapts to tablets and phones (breakpoints at 768px and 480px)
 - **Glassmorphism Design** - Modern visual effects with backdrop blur
 - **Smooth Animations** - CSS transitions and hover effects
-- **Dark Theme Ready** - Gradient backgrounds with excellent contrast
+- **Gradient Theme** - Purple gradient background with light cards (one fixed theme, no dark mode)
 
 ## 🛠️ Tech Stack
 
@@ -35,8 +35,8 @@ A front-end demo of a cricket rating platform for IPL 2025: simulated live T20 m
 
 ### Simulated Backend Technologies
 - **WebSocket Simulation** - Real-time updates using setInterval
-- **Database Simulation** - LocalStorage mimicking MongoDB operations
-- **API Integration Ready** - Structured for Sportmonks Cricket API
+- **Saved Ratings** - Your ratings are one JSON object (match id → stars) under a single `localStorage` key; there is no database
+- **No External API** - All match data is generated in the browser; a Sportmonks Cricket API integration is only on the roadmap (see below)
 
 ### Development Tools
 - **Git** - Version control
@@ -127,7 +127,7 @@ liverating-cricket-app/
 ### Local Testing Checklist
 - [ ] Clone repository locally
 - [ ] Open with Live Server or Python server
-- [ ] Rate a match and reload: your rating is remembered
+- [ ] Rate one of the four starting matches and reload: your rating is remembered (matches that start later get a new id on every visit, so their ratings are not shown again after a reload)
 - [ ] Watch a chase finish with a result
 - [ ] Verify responsive design on mobile
 - [ ] Test real-time updates
@@ -161,7 +161,7 @@ rate(matchId, stars) {
 ## 📊 Performance Features
 
 ### Implementation Notes
-- **No build step, no dependencies** - plain HTML, CSS and JavaScript
+- **No build step, no runtime dependencies** - plain HTML, CSS and JavaScript
 - **Tests** - `npm test` checks the syntax and plays 2,000 simulated matches (Node 18+)
 - **CSS Animations** - Hardware-accelerated transitions
 - **Single timer** - one 3-second interval drives the simulated score and analytics updates
@@ -250,7 +250,7 @@ cd liverating-cricket-app
 
 # Start local server (choose one):
 python -m http.server 8000    # Python users
-live-server                   # Node.js users
+npm install && npm start      # Node.js users (live-server is a dev dependency)
 # Or use VS Code Live Server extension
 ```
 
